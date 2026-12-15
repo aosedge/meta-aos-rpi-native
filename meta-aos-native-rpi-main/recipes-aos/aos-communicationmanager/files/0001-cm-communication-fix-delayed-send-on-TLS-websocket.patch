@@ -1,0 +1,177 @@
+From 5d6759a1867c5c761f0de18a2642ff164f4aba26 Mon Sep 17 00:00:00 2001
+From: Oleksandr Grytsov <oleksandr_grytsov@epam.com>
+Date: Tue, 15 Dec 2026 17:57:39 +0200
+Subject: [PATCH] cm: communication: fix delayed send on TLS websocket
+
+Poco SecureSocketImpl (since 1.13) holds an internal mutex for the whole
+duration of a blocking SSL_read(). As the websocket receive timeout is not
+set, receiveFrame() blocks inside SSL_read() until the next frame arrives
+from the cloud, and any concurrent sendFrame() waits for the same mutex.
+As result, outgoing messages are delayed until the next incoming frame
+(cloud ping every 20 seconds), which causes GetBlobInfo response timeouts.
+Moreover, HandleSendQueue() holds mMutex while blocked in sendFrame(), so
+EnqueueMessage() is blocked as well.
+
+Wait for incoming data with poll() before calling receiveFrame(), so the
+SSL mutex is held only while a frame is actually being read.
+
+Also count the ack timeout from the moment the message is sent instead of
+the moment it is enqueued. Otherwise a message delayed in the send queue
+is considered unacknowledged and re-sent right after it is sent.
+
+Upstream-Status: Pending
+
+Signed-off-by: Oleksandr Grytsov <oleksandr_grytsov@epam.com>
+---
+ src/cm/communication/communication.cpp       | 30 +++++++++++-
+ src/cm/communication/communication.hpp       |  2 +
+ src/cm/communication/tests/communication.cpp | 51 ++++++++++++++++++++
+ 3 files changed, 81 insertions(+), 2 deletions(-)
+
+diff --git a/src/cm/communication/communication.cpp b/src/cm/communication/communication.cpp
+index 5ecf06bb..92a81cf8 100644
+--- a/src/cm/communication/communication.cpp
++++ b/src/cm/communication/communication.cpp
+@@ -854,7 +854,15 @@ Error Communication::ReceiveFrames()
+         int                n {};
+         Poco::Buffer<char> buffer(0);
+ 
+-        do {
++        while (true) {
++            // Poco SecureSocketImpl (since 1.13) holds an internal mutex for the whole duration of a blocking
++            // SSL_read(). Calling receiveFrame() while no data is available blocks any concurrent sendFrame() until
++            // the next frame arrives from the cloud. Wait for incoming data first, so the SSL lock is held only
++            // while a frame is actually being read.
++            if (!WaitFrame()) {
++                continue;
++            }
++
+             n = mWebSocket->receiveFrame(buffer, flags);
+ 
+             const auto opcodes = flags & Poco::Net::WebSocket::FRAME_OP_BITMASK;
+@@ -894,7 +902,11 @@ Error Communication::ReceiveFrames()
+             }
+ 
+             buffer.resize(0);
+-        } while (flags != 0 || n != 0);
++
++            if (flags == 0 && n == 0) {
++                break;
++            }
++        }
+     } catch (const std::exception& e) {
+         return AOS_ERROR_WRAP(common::utils::ToAosError(e));
+     }
+@@ -904,6 +916,16 @@ Error Communication::ReceiveFrames()
+     return ErrorEnum::eNone;
+ }
+ 
++bool Communication::WaitFrame()
++{
++    if (mWebSocket->available() > 0) {
++        return true;
++    }
++
++    return mWebSocket->poll(
++        Poco::Timespan(cReceivePollTimeoutSec, 0), Poco::Net::Socket::SELECT_READ | Poco::Net::Socket::SELECT_ERROR);
++}
++
+ Error Communication::CheckMessage(const common::utils::CaseInsensitiveObjectWrapper& message, ResponseInfo& info) const
+ {
+     if (!message.Has("header")) {
+@@ -969,6 +991,10 @@ void Communication::HandleSendQueue()
+             LOG_DBG() << "Sent message" << Log::Field("sentBytes", sentBytes) << Log::Field("message", data.c_str());
+ 
+             if (it->Pollicy() == SendPollicy::eExpectAck) {
++                // Ack timeout should be counted from the moment the message is actually sent, not from the moment
++                // it is enqueued. Otherwise a message delayed in the send queue is re-sent right after sending.
++                it->ResetTimestamp(Time::Now());
++
+                 (void)mSentMessages.try_emplace(it->Txn(), *it);
+             }
+ 
+diff --git a/src/cm/communication/communication.hpp b/src/cm/communication/communication.hpp
+index c952ac28..aacef73a 100644
+--- a/src/cm/communication/communication.hpp
++++ b/src/cm/communication/communication.hpp
+@@ -204,6 +204,7 @@ private:
+     static constexpr auto cOnlineCertificate       = "online";
+     static constexpr auto cMaxServiceDiscoveryURLs = 1;
+     static constexpr auto cSendTimeoutSec          = 30;
++    static constexpr auto cReceivePollTimeoutSec   = 1;
+     static constexpr auto cCloseHandshakeTimeout   = std::chrono::seconds(5);
+ 
+     using SessionPtr                = std::unique_ptr<Poco::Net::HTTPClientSession>;
+@@ -265,6 +266,7 @@ private:
+     Error       Disconnect();
+     void        AbortConnection();
+     Error       ReceiveFrames();
++    bool        WaitFrame();
+     Error       CheckMessage(const common::utils::CaseInsensitiveObjectWrapper& message, ResponseInfo& info) const;
+     void        NotifyConnectionEstablished();
+     void        NotifyConnectionLost();
+diff --git a/src/cm/communication/tests/communication.cpp b/src/cm/communication/tests/communication.cpp
+index d4559afd..f47b264c 100644
+--- a/src/cm/communication/tests/communication.cpp
++++ b/src/cm/communication/tests/communication.cpp
+@@ -1232,6 +1232,57 @@ TEST_F(CMCommunicationTest, MessageEnqueuedBeforeStartHasSystemID)
+     ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
+ }
+ 
++TEST_F(CMCommunicationTest, AckTimeoutStartsWhenMessageIsSent)
++{
++    mConfig.mCloudResponseWaitTimeout = Time::cSeconds * 2;
++
++    const auto cExpectedStateRequest
++        = std::regex(R"(^\{"header":\{"version":7,"systemId":"test_system_id","createdAt":"[^"]+",)"
++                     R"("txn":"fb6e8461-2601-4f9a-8957-7ab4e52f304c"\},)"
++                     R"("data":\{"messageType":"stateRequest".*$)");
++    const auto cExpectedAlerts
++        = std::regex(R"(^\{"header":\{"version":7,"systemId":"test_system_id","createdAt":"[^"]+",)"
++                     R"("txn":"0d7a5a3e-2c1b-4f6e-9a8d-1b2c3d4e5f60"\},)"
++                     R"("data":\{"messageType":"alerts".*$)");
++
++    InitAndSubscribe();
++
++    mUUIDProvider.SetUUID("fb6e8461-2601-4f9a-8957-7ab4e52f304c");
++    mUUIDProvider.SetUUID("0d7a5a3e-2c1b-4f6e-9a8d-1b2c3d4e5f60");
++
++    auto request = std::make_unique<StateRequest>();
++
++    request->mVersion = "1.0.0";
++
++    // Message stays in the send queue longer than the ack timeout.
++    auto err = mCommunication.SendStateRequest(*request);
++    EXPECT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
++
++    std::this_thread::sleep_for(std::chrono::milliseconds(2 * mConfig.mCloudResponseWaitTimeout.Milliseconds()));
++
++    StartAndWaitConnected();
++
++    const auto cReceivedStateRequest = mCloudReceivedMessages.Pop().value_or("");
++    EXPECT_TRUE(std::regex_match(cReceivedStateRequest, cExpectedStateRequest))
++        << "Received message: " << cReceivedStateRequest;
++
++    // Wake up unacknowledged messages handler: state request should not be considered as expired.
++    auto alerts = std::make_unique<Alerts>();
++
++    err = mCommunication.SendAlerts(*alerts);
++    EXPECT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
++
++    const auto cReceivedAlerts = mCloudReceivedMessages.Pop().value_or("");
++    EXPECT_TRUE(std::regex_match(cReceivedAlerts, cExpectedAlerts)) << "Received message: " << cReceivedAlerts;
++
++    const auto cUnexpected
++        = mCloudReceivedMessages.Pop(std::chrono::milliseconds(mConfig.mCloudResponseWaitTimeout.Milliseconds() / 2));
++    EXPECT_FALSE(cUnexpected.has_value()) << "Unexpected message re-sent: " << cUnexpected.value_or("");
++
++    err = mCommunication.Stop();
++    ASSERT_TRUE(err.IsNone()) << tests::utils::ErrorToStr(err);
++}
++
+ TEST_F(CMCommunicationTest, MessageHeaderIsRebuiltOnRetry)
+ {
+     mConfig.mCloudResponseWaitTimeout = Time::cMilliseconds * 500;
+-- 
+2.43.0
+

@@ -2,6 +2,7 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 SRC_URI += "\
     file://optee-identity.conf \
+    file://0001-cm-communication-fix-delayed-send-on-TLS-websocket.patch \
 "
 
 CXXFLAGS:append = " -Wno-error=deprecated-declarations"
