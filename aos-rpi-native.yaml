@@ -133,8 +133,9 @@ common_data:
     - [AOS_ROOTFS_IMAGE_VERSION, "%{RELEASE_VERSION}"]
     - [AOS_BOOT_IMAGE_VERSION, "%{RELEASE_VERSION}"]
 
-    # Requires to properly generate Aos FOTA
-    - [IMAGE_BASENAME, "%{AOS_BASE_IMAGE}"]
+    # Aos FOTA (aos-rootfs) takes the rootfs of the base image by IMAGE_BASENAME. Set it
+    # for aos-rootfs only: other images, e.g. Aos layers, need own names for SPDX files.
+    - [IMAGE_BASENAME:pn-aos-rootfs, "%{AOS_BASE_IMAGE}"]
 
   common_layers: &COMMON_LAYERS
     - "../meta-virtualization"
