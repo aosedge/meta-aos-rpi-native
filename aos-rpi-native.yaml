@@ -21,8 +21,7 @@ variables:
 
   # Build configuration
   YOCTOS_WORK_DIR: "yocto"
-
-  OS_BUILD_DIR: "build-os-%{NODE_TYPE}"
+  BUILD_DIR: "build-%{NODE_TYPE}"
 
   # SELinux config
   SELINUX_BOOT_ARGS: ""
@@ -46,7 +45,7 @@ variables:
   AOS_OS_VERSION: ""
 
 common_data:
-  common_yocto_sources: &COMMON_YOCTO_SOURCES
+  common_sources: &COMMON_SOURCES
     - type: git
       url: "https://git.openembedded.org/openembedded-core"
       rev: "%{OPENEMBEDDED_CORE_REV}"
@@ -74,6 +73,10 @@ common_data:
     - type: git
       url: "https://git.yoctoproject.org/meta-arm"
       rev: "%{META_ARM_REV}"
+
+    - type: git
+      url: "https://git.yoctoproject.org/meta-raspberrypi"
+      rev: "%{META_RASPBERRY_REV}"
 
     - type: git
       url: "https://github.com/aosedge/meta-aos.git"
@@ -112,22 +115,6 @@ common_data:
     # Enable security features
     - [DISTRO_FEATURES:append, " security"]
 
-  os_common_layers: &OS_COMMON_LAYERS
-    - "../meta-virtualization"
-    - "../meta-openembedded/meta-oe"
-    - "../meta-openembedded/meta-networking"
-    - "../meta-openembedded/meta-perl"
-    - "../meta-openembedded/meta-python"
-    - "../meta-openembedded/meta-filesystems"
-    - "../meta-security"
-    - "../meta-selinux"
-    - "../meta-raspberrypi"
-    - "../meta-aos"
-    - "../meta-aos-rpi-native/meta-aos-native-rpi-common"
-    - "../meta-arm/meta-arm"
-    - "../meta-arm/meta-arm-toolchain"
-
-  common_os_conf: &COMMON_OS_CONF
     # Disable volatile log (replaces VOLATILE_LOG_DIR = "no")
     - [FILESYSTEM_PERMS_TABLES:remove, "files/fs-perms-volatile-log.txt"]
 
@@ -149,23 +136,34 @@ common_data:
     # Requires to properly generate Aos FOTA
     - [IMAGE_BASENAME, "%{AOS_BASE_IMAGE}"]
 
+  common_layers: &COMMON_LAYERS
+    - "../meta-virtualization"
+    - "../meta-openembedded/meta-oe"
+    - "../meta-openembedded/meta-networking"
+    - "../meta-openembedded/meta-perl"
+    - "../meta-openembedded/meta-python"
+    - "../meta-openembedded/meta-filesystems"
+    - "../meta-security"
+    - "../meta-selinux"
+    - "../meta-raspberrypi"
+    - "../meta-aos"
+    - "../meta-aos-rpi-native/meta-aos-native-rpi-common"
+    - "../meta-arm/meta-arm"
+    - "../meta-arm/meta-arm-toolchain"
+
 components:
-  os:
+  aos:
     default: true
     build-dir: "%{YOCTOS_WORK_DIR}"
     sources:
-      - *COMMON_YOCTO_SOURCES
-      - type: git
-        url: "https://git.yoctoproject.org/meta-raspberrypi"
-        rev: "%{META_RASPBERRY_REV}"
+      - *COMMON_SOURCES
 
     builder:
       type: yocto
       base_distro: "openembedded-core"
-      work_dir: "%{OS_BUILD_DIR}"
+      work_dir: "%{BUILD_DIR}"
       conf:
         - *COMMON_CONF
-        - *COMMON_OS_CONF
         - [DISTRO, "aos-core"]
         - [MACHINE, "%{MACHINE}"]
         - [RPI_SOC_FAMILY, "%{SOC_FAMILY}"]
@@ -181,11 +179,11 @@ components:
         - [
             OS_BOOTARGS,
             "console=ttyAMA10,115200 clk_ignore_unused
-            root=/dev/%{OS_BLK_DEV}1 rootfstype=ext4 rootwait ro pci=pcie_bus_perf
+            root=/dev/%{OS_BLK_DEV}2 rootfstype=ext4 rootwait ro pci=pcie_bus_perf
             cgroup_no_v1=all systemd.unified_cgroup_hierarchy=1 cgroup_enable=memory
             ${@bb.utils.contains('DISTRO_FEATURES', 'selinux', '%{SELINUX_BOOT_ARGS}', '', d)}
-            vardir.disk=/dev/%{OS_BLK_DEV}2
-            opendisk.target=/dev/%{OS_BLK_DEV}3
+            vardir.disk=/dev/%{OS_BLK_DEV}3
+            opendisk.target=/dev/%{OS_BLK_DEV}4
             opendisk.pkcs11=optee
             aosupdate.disk=/dev/aosvg/workdirs
             aosupdate.path=sm/runtimes/rootfs
@@ -202,7 +200,7 @@ components:
 
       build_target: "%{AOS_BASE_IMAGE}"
       layers:
-        - *OS_COMMON_LAYERS
+        - *COMMON_LAYERS
 
       target_images:
         - "tmp/deploy/images/%{MACHINE}/bootfiles"
@@ -228,11 +226,11 @@ components:
         - "../output/sdk"
 
       additional_deps:
-        - "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
+        - "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
 
       sdk:
         yocto_dir: "../%{YOCTOS_WORK_DIR}"
-        build_dir: "%{OS_BUILD_DIR}"
+        build_dir: "%{BUILD_DIR}"
         output_dir: "../output/sdk"
         base_image: "%{AOS_BASE_IMAGE}"
 
@@ -248,7 +246,7 @@ components:
         - "../output/layers/rpilibs/%{AOS_OS}-%{AOS_ARCHITECTURE}-1.0.0.tar.gz"
 
       additional_deps:
-        - "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
+        - "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
 
       layers:
         architecture: "%{AOS_ARCHITECTURE}"
@@ -261,7 +259,7 @@ components:
           tlsKey: "aos-user-oem.p12"
 
         yocto_dir: "../%{YOCTOS_WORK_DIR}"
-        build_dir: "%{OS_BUILD_DIR}"
+        build_dir: "%{BUILD_DIR}"
         base_image: "%{AOS_BASE_IMAGE}"
         items:
           kuksa-client:
@@ -285,7 +283,7 @@ components:
         - "../output/fota"
 
       additional_deps:
-        - "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
+        - "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
 
       components:
         architecture: "%{AOS_ARCHITECTURE}"
@@ -306,7 +304,7 @@ components:
             method: "overlay"
             ostree_repo: "../../ostree_repo/%{AOS_NODE_TYPE}-rootfs"
             yocto_dir: "../%{YOCTOS_WORK_DIR}"
-            build_dir: "%{OS_BUILD_DIR}"
+            build_dir: "%{BUILD_DIR}"
             type: "full"
             title: "Aos RPI %{AOS_NODE_TYPE} rootfs full image"
             description: "Aos RPI %{AOS_NODE_TYPE} rootfs full image for ${MACHINE}"
@@ -323,7 +321,7 @@ components:
             method: "overlay"
             ostree_repo: "../../ostree_repo/%{AOS_NODE_TYPE}-rootfs"
             yocto_dir: "../%{YOCTOS_WORK_DIR}"
-            build_dir: "%{OS_BUILD_DIR}"
+            build_dir: "%{BUILD_DIR}"
             type: "incremental"
             title: "Aos RPI %{AOS_NODE_TYPE} rootfs incremental image"
             description: "Aos RPI %{AOS_NODE_TYPE} rootfs incremental image for ${MACHINE}"
@@ -335,7 +333,7 @@ components:
               - "var/*"
 
 images:
-  full-%{NODE_TYPE}-%{OS_ROOT}:
+  "%{NODE_TYPE}-%{OS_ROOT}":
     type: gpt
     desc: "Full RPI image"
     sector_size: 512
@@ -345,28 +343,29 @@ images:
         type: vfat
         size: 512 MiB
         items:
-          "/": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bootfiles"
-          "armstub8-2712.bin": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/armstub8-2712.bin"
-          "Image": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/Image-initramfs-%{MACHINE}.bin"
-          "u-boot": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/u-boot-%{MACHINE}.bin"
-          "boot.scr": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/boot.scr"
-          "bcm2712-rpi-5-b.dtb": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bcm2712-rpi-5-b.dtb"
+          "/": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bootfiles"
+          "armstub8-2712.bin": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/armstub8-2712.bin"
+          "Image": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/Image-initramfs-%{MACHINE}.bin"
+          "u-boot": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/u-boot-%{MACHINE}.bin"
+          "boot.scr": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/boot.scr"
+          "bcm2712-rpi-5-b.dtb": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bcm2712-rpi-5-b.dtb"
           # Applied by the firmware on D0 stepping boards (e.g. RPI5 2GB, 16GB)
-          "overlays/bcm2712d0.dtbo": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bcm2712d0.dtbo"
-          "overlays/overlay_map.dtb": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/overlay_map.dtb"
-          "overlays/vc4-kms-v3d-pi5.dtbo": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/vc4-kms-v3d-pi5.dtbo"
-          "aos/version": "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/aos/boot/version"
-      os_rootfs:
+          "overlays/bcm2712d0.dtbo": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/bcm2712d0.dtbo"
+          "overlays/overlay_map.dtb": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/overlay_map.dtb"
+          "overlays/vc4-kms-v3d-pi5.dtbo": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/vc4-kms-v3d-pi5.dtbo"
+          "aos/version": "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/aos/boot/version"
+
+      rootfs:
         gpt_type: B921B045-1DF0-41C3-AF44-4C6F280D3FAE
         type: raw_image
-        image_path: "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
+        image_path: "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}.rootfs.ext4"
 
-      os_var:
+      var:
         gpt_type: B921B045-1DF0-41C3-AF44-4C6F280D3FAE
         type: raw_image
-        image_path: "%{YOCTOS_WORK_DIR}/%{OS_BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}-var.ext4"
+        image_path: "%{YOCTOS_WORK_DIR}/%{BUILD_DIR}/tmp/deploy/images/%{MACHINE}/%{AOS_BASE_IMAGE}-%{MACHINE}-var.ext4"
 
-      os_aos:
+      aos:
         gpt_type: CA7D7CCB-63ED-4C53-861C-1742536059CC
         type: empty
         size: 16384 MiB
@@ -391,7 +390,7 @@ parameters:
           NODE_TYPE: "single"
 
         components:
-          os:
+          aos:
             builder:
               conf:
                 - [AOS_MAIN_NODE, "1"]
@@ -409,7 +408,7 @@ parameters:
           NODE_TYPE: "main"
 
         components:
-          os:
+          aos:
             builder:
               conf:
                 - [AOS_MAIN_NODE, "1"]
@@ -428,7 +427,7 @@ parameters:
           NODE_TYPE: "secondary"
 
         components:
-          os:
+          aos:
             builder:
               conf:
                 - [AOS_MAIN_NODE, "0"]
