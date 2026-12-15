@@ -1,0 +1,26 @@
+{
+    "nodes": [
+        {
+            "nodeType": "aos-rpi-native-single",
+            "priority": 100,
+            "labels": [
+                "main",
+                "single"
+            ]
+        },
+        {
+            "nodeType": "aos-rpi-native-main",
+            "priority": 100,
+            "labels": [
+                "main"
+            ]
+        },
+        {
+            "nodeType": "aos-rpi-native-secondary",
+            "priority": 100,
+            "labels": [
+                "secondary"
+            ]
+        }
+    ]
+}
