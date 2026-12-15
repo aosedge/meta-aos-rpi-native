@@ -221,7 +221,8 @@ components:
     builder:
       type: custom_script
       work_dir: "workdir"
-      script: "../yocto/meta-aos/scripts/sdk_builder.py"
+      # meta-aos scripts source poky/oe-init-build-env: link poky to openembedded-core
+      script: "ln -sfn openembedded-core ../%{YOCTOS_WORK_DIR}/poky && ../yocto/meta-aos/scripts/sdk_builder.py"
       target_images:
         - "../output/sdk"
 
@@ -238,7 +239,8 @@ components:
     builder:
       type: custom_script
       work_dir: "workdir"
-      script: "../yocto/meta-aos/scripts/layer_builder.py"
+      # meta-aos scripts source poky/oe-init-build-env: link poky to openembedded-core
+      script: "ln -sfn openembedded-core ../%{YOCTOS_WORK_DIR}/poky && ../yocto/meta-aos/scripts/layer_builder.py"
       target_images:
         - "../output/layers/config.yaml"
         - "../output/layers/kuksa-client/%{AOS_OS}-%{AOS_ARCHITECTURE}-1.0.0.tar.gz"
@@ -278,7 +280,8 @@ components:
     builder:
       type: custom_script
       work_dir: "workdir"
-      script: "../yocto/meta-aos/scripts/fota_builder.py"
+      # meta-aos scripts source poky/oe-init-build-env: link poky to openembedded-core
+      script: "ln -sfn openembedded-core ../%{YOCTOS_WORK_DIR}/poky && ../yocto/meta-aos/scripts/fota_builder.py"
       target_images:
         - "../output/fota"
 
