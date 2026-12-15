@@ -65,12 +65,12 @@ jobs:
     - name: Fetch all layers
       run: |
         moulin aos-rpi-native.yaml
-        ninja fetch-os
+        ninja fetch-aos
     - name: Checkout
       uses: actions/checkout@master
       with:
         path: yocto/meta-aos-rpi-native/
     - name: OE-lint
       run: |
-        ninja conf-os
+        ninja conf-aos
         oelint-adv $(git --work-tree=yocto/meta-aos-rpi-native ls-files '*.bb' '*.bbappend' 'layer.conf' | awk '{print "yocto/meta-aos-rpi-native/" $0}') --color --quiet --mode all
