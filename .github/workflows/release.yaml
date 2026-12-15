@@ -20,7 +20,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          repository: aosedge/meta-aos-rpi
           fetch-depth: 0
 
       - name: Set release version
@@ -77,9 +76,9 @@ jobs:
 
           echo "Build images"
 
-          for root_type in "usb" "nvme"; do
+          for root_type in "sd"; do
             for node_type in "single" "main" "secondary"; do
-              target_name="install-${node_type}-${root_type}.img"
+              target_name="${node_type}-${root_type}.img"
 
               echo "Building image $target_name"
 
@@ -139,41 +138,23 @@ jobs:
             version: "${{ steps.version.outputs.version }}"
             release_date: "${{ steps.version.outputs.release_date }}"
 
-            url_single_usb: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-single-usb.img.gz"
-            extract_size_single_usb: ${{ steps.build.outputs.extract_size_single_usb }}
-            extract_sha256_single_usb: ${{ steps.build.outputs.extract_sha256_single_usb }}
-            image_download_size_single_usb: ${{ steps.build.outputs.image_download_size_single_usb }}
-            image_download_sha256_single_usb: ${{ steps.build.outputs.image_download_sha256_single_usb }}
+            url_single_sd: "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/single-sd.img.gz"
+            extract_size_single_sd: ${{ steps.build.outputs.extract_size_single_sd }}
+            extract_sha256_single_sd: ${{ steps.build.outputs.extract_sha256_single_sd }}
+            image_download_size_single_sd: ${{ steps.build.outputs.image_download_size_single_sd }}
+            image_download_sha256_single_sd: ${{ steps.build.outputs.image_download_sha256_single_sd }}
 
-            url_main_usb: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-main-usb.img.gz"
-            extract_size_main_usb: ${{ steps.build.outputs.extract_size_main_usb }}
-            extract_sha256_main_usb: ${{ steps.build.outputs.extract_sha256_main_usb }}
-            image_download_size_main_usb: ${{ steps.build.outputs.image_download_size_main_usb }}
-            image_download_sha256_main_usb: ${{ steps.build.outputs.image_download_sha256_main_usb }}
+            url_main_sd: "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/main-sd.img.gz"
+            extract_size_main_sd: ${{ steps.build.outputs.extract_size_main_sd }}
+            extract_sha256_main_sd: ${{ steps.build.outputs.extract_sha256_main_sd }}
+            image_download_size_main_sd: ${{ steps.build.outputs.image_download_size_main_sd }}
+            image_download_sha256_main_sd: ${{ steps.build.outputs.image_download_sha256_main_sd }}
 
-            url_secondary_usb: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-secondary-usb.img.gz"
-            extract_size_secondary_usb: ${{ steps.build.outputs.extract_size_secondary_usb }}
-            extract_sha256_secondary_usb: ${{ steps.build.outputs.extract_sha256_secondary_usb }}
-            image_download_size_secondary_usb: ${{ steps.build.outputs.image_download_size_secondary_usb }}
-            image_download_sha256_secondary_usb: ${{ steps.build.outputs.image_download_sha256_secondary_usb }}
-
-            url_single_nvme: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-single-nvme.img.gz"
-            extract_size_single_nvme: ${{ steps.build.outputs.extract_size_single_nvme }}
-            extract_sha256_single_nvme: ${{ steps.build.outputs.extract_sha256_single_nvme }}
-            image_download_size_single_nvme: ${{ steps.build.outputs.image_download_size_single_nvme }}
-            image_download_sha256_single_nvme: ${{ steps.build.outputs.image_download_sha256_single_nvme }}
-
-            url_main_nvme: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-main-nvme.img.gz"
-            extract_size_main_nvme: ${{ steps.build.outputs.extract_size_main_nvme }}
-            extract_sha256_main_nvme: ${{ steps.build.outputs.extract_sha256_main_nvme }}
-            image_download_size_main_nvme: ${{ steps.build.outputs.image_download_size_main_nvme }}
-            image_download_sha256_main_nvme: ${{ steps.build.outputs.image_download_sha256_main_nvme }}
-
-            url_secondary_nvme: "https://github.com/aosedge/meta-aos-rpi/releases/download/${{ steps.version.outputs.tag }}/install-secondary-nvme.img.gz"
-            extract_size_secondary_nvme: ${{ steps.build.outputs.extract_size_secondary_nvme }}
-            extract_sha256_secondary_nvme: ${{ steps.build.outputs.extract_sha256_secondary_nvme }}
-            image_download_size_secondary_nvme: ${{ steps.build.outputs.image_download_size_secondary_nvme }}
-            image_download_sha256_secondary_nvme: ${{ steps.build.outputs.image_download_sha256_secondary_nvme }}
+            url_secondary_sd: "https://github.com/${{ github.repository }}/releases/download/${{ steps.version.outputs.tag }}/secondary-sd.img.gz"
+            extract_size_secondary_sd: ${{ steps.build.outputs.extract_size_secondary_sd }}
+            extract_sha256_secondary_sd: ${{ steps.build.outputs.extract_sha256_secondary_sd }}
+            image_download_size_secondary_sd: ${{ steps.build.outputs.image_download_size_secondary_sd }}
+            image_download_sha256_secondary_sd: ${{ steps.build.outputs.image_download_sha256_secondary_sd }}
 
           result_path: build/os_sublist.json
 
@@ -188,9 +169,9 @@ jobs:
 
           gh release create --draft "$tag" --title "Version $version"
 
-          for root_type in "usb" "nvme"; do
+          for root_type in "sd"; do
             for node_type in "single" "main" "secondary"; do
-              artifact_name="install-${node_type}-${root_type}.img.gz"
+              artifact_name="${node_type}-${root_type}.img.gz"
 
               echo "Uploading $artifact_name"
               gh release upload "$tag" "build/$artifact_name"

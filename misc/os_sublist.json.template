@@ -1,0 +1,61 @@
+{
+    "os_list": [
+        {
+            "name": "AosCore single node for SD card v{{ .version }} - 64bit",
+            "description": "Pre-configured AosCore single node image with rootfs on SD card",
+            "url": "{{ .url_single_sd }}",
+            "icon": "https://avatars.githubusercontent.com/u/96244376?s=200&v=4",
+            "website": "aosedge.tech",
+            "release_date": "{{ .release_date }}",
+            "extract_size": {{ .extract_size_single_sd }},
+            "extract_sha256": "{{ .extract_sha256_single_sd }}",
+            "image_download_size": {{ .image_download_size_single_sd }},
+            "image_download_sha256": "{{ .image_download_sha256_single_sd }}",
+            "devices": [
+                "pi5-64bit"
+            ],
+            "init_format": "rpi-preseed",
+            "capabilities": [
+                "user_required"
+            ]
+        },
+        {
+            "name": "AosCore main node for SD card v{{ .version }} - 64bit",
+            "description": "Pre-configured AosCore main node image with rootfs on SD card",
+            "url": "{{ .url_main_sd }}",
+            "icon": "https://avatars.githubusercontent.com/u/96244376?s=200&v=4",
+            "website": "aosedge.tech",
+            "release_date": "{{ .release_date }}",
+            "extract_size": {{ .extract_size_main_sd }},
+            "extract_sha256": "{{ .extract_sha256_main_sd }}",
+            "image_download_size": {{ .image_download_size_main_sd }},
+            "image_download_sha256": "{{ .image_download_sha256_main_sd }}",
+            "devices": [
+                "pi5-64bit"
+            ],
+            "init_format": "rpi-preseed",
+            "capabilities": [
+                "user_required"
+            ]
+        },
+        {
+            "name": "AosCore secondary node for SD card v{{ .version }} - 64bit",
+            "description": "Pre-configured AosCore secondary node image with rootfs on SD card",
+            "url": "{{ .url_secondary_sd }}",
+            "icon": "https://avatars.githubusercontent.com/u/96244376?s=200&v=4",
+            "website": "aosedge.tech",
+            "release_date": "{{ .release_date }}",
+            "extract_size": {{ .extract_size_secondary_sd }},
+            "extract_sha256": "{{ .extract_sha256_secondary_sd }}",
+            "image_download_size": {{ .image_download_size_secondary_sd }},
+            "image_download_sha256": "{{ .image_download_sha256_secondary_sd }}",
+            "devices": [
+                "pi5-64bit"
+            ],
+            "init_format": "rpi-preseed",
+            "capabilities": [
+                "user_required"
+            ]
+        }
+    ]
+}
