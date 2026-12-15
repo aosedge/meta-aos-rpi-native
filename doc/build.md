@@ -46,7 +46,7 @@ parameters. You can check them with`--help-config` command line option:
 ```console
 moulin aos-rpi-native.yaml --help-config
 
-usage: moulin aos-rpi-native.yaml [--MACHINE {rpi5}] [--NODE_TYPE {single,main,secondary}] [--DEBUG_TWEAKS {disabled,enabled}] [--OS_ROOT {usb,nvme}]
+usage: moulin aos-rpi-native.yaml [--MACHINE {rpi5}] [--NODE_TYPE {single,main,secondary}] [--DEBUG_TWEAKS {disabled,enabled}] [--OS_ROOT {sd,usb,nvme}]
                            [--SELINUX {enabled,permissive,disabled}] [--WITH_BENCHMARK {yes,no}] [--WITH_FASTDDS {yes,no}] [--DEVELOP {yes,no}] [--CACHE_LOCATION {outside,inside}]
 
 Config file description: AosCore build for Raspberry Pi 5 (Native / Non-Xen)
@@ -57,7 +57,8 @@ options:
                         Node type to build (default: single)
   --DEBUG_TWEAKS {disabled,enabled}
                         Allow configure build with debug-tweaks. (default: disabled)
-  --OS_ROOT {usb,nvme}  OS root device (default: usb)
+  --OS_ROOT {sd,usb,nvme}
+                        OS root device (default: sd)
   --SELINUX {enabled,permissive,disabled}
                         Enables SELinux (default: disabled)
   --WITH_BENCHMARK {yes,no}
@@ -78,7 +79,8 @@ options:
 * `DEBUG_TWEAKS` - allows to configure build with debug-tweaks. Also it enables user root without password. By default,
    it is disabled.
 
-* `OS_ROOT` - specifies the root device type: `usb` - USB device, `nvme` - NVMe device. By default, `usb` is used.
+* `OS_ROOT` - specifies the root device type: `sd` - SD card, `usb` - USB device, `nvme` - NVMe device. By default,
+   `sd` is used.
 
 * `SELINUX` - enables SELinux security in Linux. Currently, not fully implemented and disabled by default.
 
@@ -98,40 +100,51 @@ options:
 After performing moulin command with desired configuration, it will generate `build.ninja` with all necessary build
 targets.
 
-The moulin yaml file contains two target for different block devices:
+The moulin yaml file contains one image target, `%{NODE_TYPE}-%{OS_ROOT}.img`, with the boot, rootfs, var and aos
+partitions. The image name depends on `NODE_TYPE` and `OS_ROOT` options.
 
-* `boot-%{NODE_TYPE}-%{OS_ROOT}` - contains boot partition and Dom0 zephyr partition;
-* `rootfs-%{NODE_TYPE}-%{OS_ROOT}` - contains rootfs partitions of DomD and other guest domains.
+### Build image for SD card single node
 
-The configuration depends on `NODE_TYPE` and `OS_ROOT` options.
+```console
+moulin aos-rpi-native.yaml --NODE_TYPE=single --OS_ROOT=sd
+ninja single-sd.img
+```
 
-### Build install image for usb single node
+### Build image for USB single node
 
 ```console
 moulin aos-rpi-native.yaml --NODE_TYPE=single --OS_ROOT=usb
-ninja install-single-usb.img
+ninja single-usb.img
 ```
 
-### Build install image for NVMe single node
+### Build image for NVMe single node
 
 ```console
 moulin aos-rpi-native.yaml --NODE_TYPE=single --OS_ROOT=nvme
-ninja install-single-nvme.img
+ninja single-nvme.img
 ```
 
-## Flash install image
+## Flash image
+
+Flash the image to the device selected by `OS_ROOT`:
 
 ```console
-sudo dd if=install-single-usb.img of=/dev/<sd-dev> bs=4M status=progress
+sudo dd if=single-sd.img of=/dev/<dev> bs=4M status=progress
 ```
 
 or
 
 ```console
-sudo dd if=install-single-nvme.img of=/dev/<sd-dev> bs=4M status=progress
+sudo dd if=single-usb.img of=/dev/<dev> bs=4M status=progress
 ```
 
-**NOTE:** Be sure to identify correctly `<sd-dev>` which is usually `sda`. For SD-card identification
+or
+
+```console
+sudo dd if=single-nvme.img of=/dev/<dev> bs=4M status=progress
+```
+
+**NOTE:** Be sure to identify correctly `<dev>` which is usually `sda`. For SD-card identification
 Plug/unplug SD-card and check `/dev/` for devices added/removed.
 
 **NOTE:** Ensure existing SD-card partitions unmounted if auto-mount is enabled.

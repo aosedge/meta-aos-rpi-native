@@ -12,16 +12,23 @@ Then use the same commands as for native build as position arguments for run coc
 support outside cache location. Though, `CACHE_LOCATION` parameter should be set to `inside`. See
 [Manual build](build.md#build) for details.
 
-## Build install image for usb
+## Build image for SD card
+
+```console
+moulin aos-rpi-native.yaml --OS_ROOT=sd
+ninja single-sd.img
+```
+
+## Build image for USB
 
 ```console
 moulin aos-rpi-native.yaml --OS_ROOT=usb
-ninja install-usb.img
+ninja single-usb.img
 ```
 
-## Build install image for NVMe
+## Build image for NVMe
 
 ```console
 moulin aos-rpi-native.yaml --OS_ROOT=nvme
-ninja install-nvme.img
+ninja single-nvme.img
 ```
