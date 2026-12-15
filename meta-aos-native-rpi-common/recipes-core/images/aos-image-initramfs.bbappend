@@ -5,6 +5,7 @@ AOS_INITRAMFS_SCRIPTS += "\
     initramfs-module-nfsrootfs \
     initramfs-module-opendisk \
     initramfs-module-rundir \
+    initramfs-module-firstrunuser \
     optee-os-ta \
     optee-client \
     lvm2 \
