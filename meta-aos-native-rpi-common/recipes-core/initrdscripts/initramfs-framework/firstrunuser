@@ -1,0 +1,175 @@
+#!/bin/sh
+
+# This module applies the user account configured by Raspberry Pi Imager 2.1 or later with init_format rpi-preseed.
+# Imager writes the account to rpi-preseed.toml on the boot partition. The module reads the user name and the password
+# hash from its [user] section, renames the default user in the rootfs to this name, sets its password and removes the
+# file. Other sections are ignored. It runs before Aos update, so the installed rootfs is modified, not an update image
+# on trial. Boot parameters:
+#     firstrunuser.disk - optional, boot partition, default: partition 1 of the root device;
+#     firstrunuser.user - optional, default user to rename, default: aos.
+
+FIRSTRUN_MOUNT="/mnt/firstrun"
+FIRSTRUN_FILE="$FIRSTRUN_MOUNT/rpi-preseed.toml"
+FIRSTRUN_DEFAULT_USER="${bootparam_firstrunuser_user:-aos}"
+
+FIRSTRUN_USER=""
+FIRSTRUN_PASS=""
+
+firstrunuser_disk() {
+    if [ -n "$bootparam_firstrunuser_disk" ]; then
+        echo "$bootparam_firstrunuser_disk"
+        return
+    fi
+
+    case "$bootparam_root" in
+    /dev/*[0-9])
+        echo "$bootparam_root" | sed 's/[0-9]*$/1/'
+        ;;
+    esac
+}
+
+firstrunuser_enabled() {
+    disk="$(firstrunuser_disk)"
+
+    if [ -z "$disk" ] || [ ! -b "$disk" ]; then
+        debug "First run user: boot partition '$disk' not found"
+        return 1
+    fi
+
+    return 0
+}
+
+# Prints value of key $1 from the [user] section of TOML file $2. Imager writes it as:
+#     [user]
+#     name = "user"
+#     password = "hash"
+#     password_encrypted = true
+# TOML escapes are not handled: user names and password hashes can't contain \ or ".
+toml_user_value() {
+    sed -n '/^\[user\]/,/^\[/ s/^'"$1"'[[:space:]]*=[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' "$2" | head -n1
+}
+
+parse_preseed() {
+    FIRSTRUN_USER="$(toml_user_value name "$1")"
+    FIRSTRUN_PASS="$(toml_user_value password "$1")"
+
+    # A plain text password can't be hashed here: no crypt tool in initramfs
+    if [ -n "$FIRSTRUN_PASS" ] && [ "$(toml_user_value password_encrypted "$1")" != "true" ]; then
+        error "First run user: plain text password in rpi-preseed.toml is not supported"
+        FIRSTRUN_PASS=""
+    fi
+}
+
+# Rewrites a file in place, keeping its inode, owner, mode and SELinux label
+rewrite_file() {
+    rewrite_target="$1"
+    shift
+
+    [ -f "$rewrite_target" ] || return 0
+
+    rewrite_tmp="/tmp/$(basename "$rewrite_target").firstrunuser"
+
+    "$@" "$rewrite_target" >"$rewrite_tmp" || {
+        rm -f "$rewrite_tmp"
+        return 1
+    }
+
+    cat "$rewrite_tmp" >"$rewrite_target"
+    rm -f "$rewrite_tmp"
+}
+
+# Renames user $1 to $2 in passwd, shadow, group and gshadow and sets password hash $3 in shadow
+rename_user() {
+    old="$1"
+    new="$2"
+    hash="$3"
+    etc="$ROOTFS_DIR/etc"
+
+    rewrite_file "$etc/passwd" awk -F: -v OFS=: -v old="$old" -v new="$new" '
+        $1 == old { $1 = new; if ($6 == "/home/" old) $6 = "/home/" new } { print }'
+
+    rewrite_file "$etc/shadow" awk -F: -v OFS=: -v old="$old" -v new="$new" -v hash="$hash" '
+        $1 == old || $1 == new { $1 = new; $2 = hash } { print }'
+
+    for group_file in group gshadow; do
+        # Group name is field 1, members are the last field in both files
+        rewrite_file "$etc/$group_file" awk -F: -v OFS=: -v old="$old" -v new="$new" '
+            {
+                if ($1 == old) $1 = new
+                n = split($NF, members, ",")
+                list = ""
+                for (i = 1; i <= n; i++) {
+                    if (members[i] == old) members[i] = new
+                    list = list (i > 1 ? "," : "") members[i]
+                }
+                $NF = list
+                print
+            }'
+    done
+
+    if [ "$old" != "$new" ] && [ -d "$ROOTFS_DIR/home/$old" ] && [ ! -e "$ROOTFS_DIR/home/$new" ]; then
+        mv "$ROOTFS_DIR/home/$old" "$ROOTFS_DIR/home/$new"
+    fi
+}
+
+apply_user() {
+    case "$FIRSTRUN_USER" in
+    "" | *[!a-z0-9_-]* | [0-9-]*)
+        error "First run user: invalid user name '$FIRSTRUN_USER'"
+        return 1
+        ;;
+    esac
+
+    case "$FIRSTRUN_PASS" in
+    "" | *:* | *\\* | *[[:space:]]*)
+        error "First run user: invalid password hash"
+        return 1
+        ;;
+    esac
+
+    if ! grep -q "^$FIRSTRUN_DEFAULT_USER:" "$ROOTFS_DIR/etc/passwd"; then
+        error "First run user: default user '$FIRSTRUN_DEFAULT_USER' not found"
+        return 1
+    fi
+
+    if [ "$FIRSTRUN_USER" != "$FIRSTRUN_DEFAULT_USER" ] && grep -q "^$FIRSTRUN_USER:" "$ROOTFS_DIR/etc/passwd"; then
+        error "First run user: user '$FIRSTRUN_USER' already exists"
+        return 1
+    fi
+
+    msg "First run user: set user '$FIRSTRUN_USER'"
+
+    mount -o remount,rw "$ROOTFS_DIR" || return 1
+
+    rename_user "$FIRSTRUN_DEFAULT_USER" "$FIRSTRUN_USER" "$FIRSTRUN_PASS"
+    ret=$?
+
+    sync
+    mount -o remount,ro "$ROOTFS_DIR"
+
+    return $ret
+}
+
+firstrunuser_run() {
+    disk="$(firstrunuser_disk)"
+
+    mkdir -p "$FIRSTRUN_MOUNT"
+
+    if ! mount -t vfat "$disk" "$FIRSTRUN_MOUNT"; then
+        error "First run user: can't mount boot partition $disk"
+        return
+    fi
+
+    if [ -f "$FIRSTRUN_FILE" ] && grep -q '^[[:space:]]*\[user\]' "$FIRSTRUN_FILE"; then
+        parse_preseed "$FIRSTRUN_FILE"
+
+        if apply_user; then
+            rm -f "$FIRSTRUN_FILE"
+        else
+            error "First run user: rpi-preseed.toml is not applied"
+        fi
+    fi
+
+    sync
+    umount "$FIRSTRUN_MOUNT"
+}
