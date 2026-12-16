@@ -3,7 +3,7 @@ min_ver: "0.24"
 
 variables:
   # Image versions
-  RELEASE_VERSION: "1.0.0-beta.1"
+  RELEASE_VERSION: "1.0.0"
   AOS_CORE_VERSION: "9.2.2"
   ROOTFS_REF_VERSION: "1.0.0"
 
