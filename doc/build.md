@@ -79,8 +79,8 @@ options:
 * `DEBUG_TWEAKS` - allows to configure build with debug-tweaks. Also it enables user root without password. By default,
    it is disabled.
 
-* `OS_ROOT` - specifies the root device type: `sd` - SD card, `usb` - USB device, `nvme` - NVMe device. By default,
-   `sd` is used.
+* `OS_ROOT` - specifies the block device the image is flashed to and the system boots from: `sd` - SD card,
+   `usb` - USB device, `nvme` - NVMe device. By default, `sd` is used. Only `sd` images are published in releases.
 
 * `SELINUX` - enables SELinux security in Linux. Currently, not fully implemented and disabled by default.
 
@@ -143,6 +143,9 @@ or
 ```console
 sudo dd if=single-nvme.img of=/dev/<dev> bs=4M status=progress
 ```
+
+For `usb` and `nvme` images, remove the SD card from the device. The default Raspberry Pi 5 bootloader boot order
+tries the SD card first and then falls back to NVMe and USB.
 
 **NOTE:** Be sure to identify correctly `<dev>` which is usually `sda`. For SD-card identification
 Plug/unplug SD-card and check `/dev/` for devices added/removed.
