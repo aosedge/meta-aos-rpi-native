@@ -23,11 +23,11 @@ To learn more about the approach, please check out [AosEdge documentation](https
 Currently, single and dynamic nodes unit setups are supported:
 
 * `single` unit consists of one Raspberry Pi 5 that obtains IP address by DHCP.
-  Use `AosCore single node for USB drive` or `AosCore single node for NVMe drive` image for this configuration,
+  Use `AosCore single node for SD card` image for this configuration,
 * `dynamic node` unit consists of one or several Raspberry Pi 5 devices that require
   static network configuration. One Raspberry Pi 5 acts as the main node, whereas others act as secondary nodes.
-  Use `AosCore main node for USB drive` or `AosCore main node for NVMe drive` for main node and
-  `AosCore secondary node for USB drive` or `AosCore secondary node for NVMe drive` image for secondary nodes.
+  Use `AosCore main node for SD card` image for main node and `AosCore secondary node for SD card` image for
+  secondary nodes.
   Please refer to the [dynamic nodes](doc/dynamicnodes.md) document for details.
 
 ### System configuration
@@ -41,35 +41,28 @@ running AosCore services and container runtimes directly in Linux without Xen hy
 
 * [Hardware prerequisites](#hardware-prerequisites)
 * [Setup Raspberry Pi 5](#setup-raspberry-pi-5)
-* [Flash AosCore install image to SD card using Raspberry Pi Imager](#flash-aoscore-install-image-to-sd-card-using-raspberry-pi-imager)
-* [Install AosCore image on your device](#install-aoscore-image-on-your-device)
+* [Flash AosCore image to SD card using Raspberry Pi Imager](#flash-aoscore-image-to-sd-card-using-raspberry-pi-imager)
+* [Boot AosCore image on your device](#boot-aoscore-image-on-your-device)
 * [Provision device with AosCloud](#provision-device-with-aoscloud)
 
 ### Hardware prerequisites
 
-This demo requires two separate block devices: one contains Raspberry boot partitions while
-another block device contains the Linux rootfs. The build system builds two separate images
-for the boot device and rootfs device respectively. In order to run this demo, the following hardware is required:
+The SD card is the main block device of the system: a single AosCore image contains the boot, rootfs, var and Aos
+partitions and is flashed directly to the SD card. In order to run this demo, the following hardware is required:
 
-1. Raspberry Pi 5 board with a proper power supply.
-
-   **IMPORTANT**: during the installation, system EEPROM will be automatically updated to the latest available official
-   version;
+1. Raspberry Pi 5 board with a proper power supply;
 2. It is not strictly necessary to have the following parts, but we **strongly recommend** adding:
    * [Pi RTC Battery](https://www.raspberrypi.com/products/rtc-battery/) to avoid issues with AosEdge certificates;
    * [Pi Active Cooler](https://www.raspberrypi.com/products/active-cooler/) so we can put some real CPU load;
 3. [Pi UART Debugger](https://www.waveshare.com/wiki/Pi_UART_Debugger), or any other serial console suitable for
    Raspberry Pi 5. Note that we **require** using SH1.0 3PIN UART Debug port to free up GPIO pins;
-4. SD Card 2GB or bigger. If unsure, please check out [Raspberry Pi official SD cards](https://www.raspberrypi.com/documentation/accessories/sd-cards.html)
-   or [SanDisk Extreme SD cards](https://shop.sandisk.com/en-ua/products/memory-cards/microsd-cards/sandisk-extreme-uhs-i-microsd?sku=SDSQXAF-032G-GN6MA);
-5. One of the following:
-   * [Raspberry Pi M.2 HAT+ extension board](https://www.raspberrypi.com/products/m2-hat-plus) with installed
-   NVMe drive 16GB minimum - this option is **strongly recommended** because it is way faster than USB Flash;
-   * USB flash drive 16GB minimum.
+4. SD card 32GB or bigger. A fast card (A2, UHS-I U3 or better) is recommended because the whole system runs from it.
+   If unsure, please check out [Raspberry Pi official SD cards](https://www.raspberrypi.com/documentation/accessories/sd-cards.html)
+   or [SanDisk Extreme SD cards](https://shop.sandisk.com/en-ua/products/memory-cards/microsd-cards/sandisk-extreme-uhs-i-microsd?sku=SDSQXAF-032G-GN6MA).
+   Make sure to back up the SD card content because the card will be overwritten.
 
-   It is important to ensure that the selected NVMe SSD or Flash USB drive is clean and **does not contain any boot
-   images** so that system will boot from SD card. Also make sure to back up the SD card image because the card will be
-   overwritten during the deployment.
+**NOTE:** Images with rootfs on USB or NVMe drive are not published but can be built manually, see
+[Manual build](doc/build.md).
 
 Ensure your PC or laptop has a 1G Ethernet port, a USB-A port, and a micro SD card adapter.
 If you do not have those please consider getting a [docking station](https://eu.ugreen.com/products/ugreen-usb-c-7-in-1-hub-with-4k-60hz-hdmi).
@@ -79,14 +72,7 @@ If you do not have those please consider getting a [docking station](https://eu.
 1. Prepare your Raspberry Pi 5 device to be ready to start. You can check how to connect power, ethernet SD card and
    other peripherals in the official
    [getting started](https://www.raspberrypi.com/documentation/computers/getting-started.html) manual;
-2. Depends on the selected block device:
-   * for the M.2 NVMe drive: assemble Raspberry Pi M.2 HAT+ extension board with NVMe drive according to
-     [assembly instruction](https://www.raspberrypi.com/documentation/accessories/m2-hat-plus.html#installation).
-
-     **NOTE**: It is not necessary to update Raspberry Pi firmware as stated in the above document as it will be
-     automatically updated during installation of AosEdge image;
-   * for the USB flash drive: insert the USB flash drive into available USB 3.0 or USB 2.0 connector on your Raspberry
-     Pi 5 (depends on your flash drive capability);
+2. Make sure no other bootable USB or NVMe drive is connected, so the device boots from the SD card;
 3. Connect Pi UART Debugger (or other serial console) and set up your favorite terminal program to work with debug UART
    (see [this instruction](https://www.waveshare.com/wiki/Pi_UART_Debugger) as reference);
 4. Connect Raspberry Pi 5 device to your host PC or laptop with an Ethernet cable. To access AosEdge, Raspberry Pi 5
@@ -99,9 +85,11 @@ If you do not have those please consider getting a [docking station](https://eu.
    Optionally, you can connect the device to your Ethernet LAN or (for advanced users) use your PC as a router by
    bringing up a DHCP server on the interface connected to the device and setting up IP forwarding between interfaces.
 
-### Flash AosCore install image to SD card using Raspberry Pi Imager
+### Flash AosCore image to SD card using Raspberry Pi Imager
 
-1. Download and install [Raspberry Pi Imager](https://www.raspberrypi.com/software) version 1.9.6 or newer;
+1. Download and install [Raspberry Pi Imager](https://www.raspberrypi.com/software) version 2.1.0 or newer. Older
+   versions don't support the `rpi-preseed` init format used by AosCore images and can't apply the user account
+   settings to the image;
 2. Insert the SD card into a card reader on your host PC;
 3. Run Raspberry Pi Imager with `repo` parameter to retrieve the latest AosCore image:
 
@@ -109,88 +97,66 @@ If you do not have those please consider getting a [docking station](https://eu.
    rpi-imager --repo https://raw.githubusercontent.com/aosedge/meta-aos-rpi-native/main/os_list.json
    ```
 
-4. Select desired image:
+4. **Device** step: select **Raspberry Pi 5** and press **NEXT**:  
+   ![Step 1](doc/pictures/imager_step_1.png)
 
-   * click **CHOOSE OS** button:  
-      ![Step 1](doc/pictures/install_step_1.png)
+5. **OS** step:
+
    * select **AosCore image**:  
-      ![Step 2](doc/pictures/install_step_2.png)
-   * depend on your setup, select single node image either for NVMe drive **AosCore single node for NVMe drive**
-    or for USB drive **AosCore single node for USB drive**:
-      ![Step 3](doc/pictures/install_step_3.png)
+      ![Step 2](doc/pictures/imager_step_2.png)
+   * select the image for your setup and press **NEXT**: **AosCore single node for SD card** for a single node unit,
+     **AosCore main node for SD card** or **AosCore secondary node for SD card** for a
+     [dynamic nodes](doc/dynamicnodes.md) unit:  
+      ![Step 3](doc/pictures/imager_step_3.png)
 
-5. Select storage:
+6. **Storage** step: select your SD card and press **NEXT**. The image is about 20 GB, so the SD card must be at
+   least 32 GB:  
+   ![Step 4](doc/pictures/imager_step_4.png)
 
-   * click **CHOOSE STORAGE**:  
-      ![Step 4](doc/pictures/install_step_4.png)
-   * select your SD card device:  
-      ![Step 5](doc/pictures/install_step_5.png)
+7. **Customisation** step:
 
-6. Flash SD card:
+   * **Hostname**, **Localisation**, **Wi-Fi** and **Remote access**: AosCore image ignores these settings. Leave them
+     as they are and press **NEXT**. SSH server is always enabled in AosCore image;
+   * **User**: enter the username and password that will be used to log in to the system on the device and press
+     **NEXT**.
+     **ATTENTION:** username and password are required, otherwise you will not be able to log into the device:  
+      ![Step 5](doc/pictures/imager_step_5.png)
 
-   * press **NEXT** button:  
-      ![Step 6](doc/pictures/install_step_6.png)
-   * сhoose **EDIT SETTINGS** if you wish to set a username and password for logging into the device.
-      **ATTENTION:** username and password are required otherwise, you will not be able to log into the Raspberry Pi:  
-      ![Step 7](doc/pictures/install_step_7.png)
-   * navigate to the 'Set username and password' section, select it, and set the username and password
-   that will be used to log in to the system on the device. Press **SAVE** to apply the changes:  
-      ![Step 8](doc/pictures/install_step_8.png)
-   * press **YES** button to begin flashing the SD card:  
-      ![Step 9](doc/pictures/install_step_9.png)
-   * wait when writing process is finished:  
-      ![Step 10](doc/pictures/install_step_10.png)
-   * remove SD card and press **CONTINUE** button:  
-      ![Step 11](doc/pictures/install_step_11.png)
+8. **Writing** step:
 
-### Install AosCore image on your device
+   * review the summary and press **WRITE**:  
+      ![Step 6](doc/pictures/imager_step_6.png)
+   * press **I UNDERSTAND, ERASE AND WRITE** to confirm erasing the SD card. Your host OS may ask for your password
+     to allow writing to the SD card:  
+      ![Step 7](doc/pictures/imager_step_7.png)
+   * wait until writing and verification are finished:  
+      ![Step 8](doc/pictures/imager_step_8.png)
 
-1. Insert SD card with AosCore install image into your Raspberry Pi 5 device;
+9. **Done** step: Raspberry Pi Imager ejects the SD card automatically. Remove the SD card from the card reader and
+   press **FINISH**:  
+   ![Step 9](doc/pictures/imager_step_9.png)
+
+### Boot AosCore image on your device
+
+1. Insert SD card with AosCore image into your Raspberry Pi 5 device;
 2. Power on the device;
-3. Observe AosCore installation progress in your favorite terminal program using debug serial console. Please note
-   <ins>this process takes some time</ins> as system unpacks and deploys multiple images on different storages!
+3. Observe the boot process in your favorite terminal program using debug serial console. The device boots directly
+   into Linux with AosCore services running, see debug console output:
 
-   * you should see the following output when installation script is started successfully:
-
-      ```console
-      ********************************************************************************
-      Welcome to AosEdge install script!
-      ********************************************************************************
-
-      ...
-      ```
-
-   * on successful install script finish, the following output should appear:
-
-      ```console
-      ...
-
-      ********************************************************************************
-      Aos image successfully installed!
-      ********************************************************************************
-      ```
-
-   * the device will reboot automatically.
+   ```console
+   [    0.000000] Booting Linux on physical CPU 0x0000000000 [0x414fd0b1]
+   [    0.000000] Linux version 6.18.33-v8-16k (oe-user@oe-host) (aarch64-aos-linux-gcc (GCC) 15.3.0, GNU ld (GNU Binutils) 2.46.1.20260718) #1 SMP PREEMPT Thu May 28 02:31:14 UTC 2026
+   [    0.000000] KASLR enabled
+   [    0.000000] random: crng init done
+   [    0.000000] Machine model: Raspberry Pi 5 Model B Rev 1.0
+   ...
+   ```
 
 ### Provision device with AosCloud
 
-1. After installing AosCore image on your device, it should boot directly into Linux with AosCore services running,
-   see debug console output:
-
-   ```console
-      Starting kernel ...
-
-      I/TC: Secondary CPU 1 initializing
-      I/TC: Secondary CPU 1 switching to normal world boot
-      ...
-      [    0.000000] Booting Linux on physical CPU 0x0000000000 [0x414fd0b1]
-      [    0.000000] Linux version 6.18.33-v8-16k ...
-      [    0.000000] Machine model: Raspberry Pi 5 Model B Rev 1.0
-   ```
-
-2. Install Aos provisioning script according to [Aos get started](https://docs.aosedge.tech/docs/quick-start/set-up)
+1. Install Aos provisioning script according to [Aos get started](https://docs.aosedge.tech/docs/quick-start/set-up)
    instruction;
-3. Obtain Raspberry Pi 5 IP address using your network DHCP server information or by checking the IP address by using
+2. Obtain Raspberry Pi 5 IP address using your network DHCP server information or by checking the IP address by using
    `ip r` command directly on the Linux console:
 
    * once booted, a standard Linux login prompt appears on the serial:
@@ -199,7 +165,7 @@ If you do not have those please consider getting a [docking station](https://eu.
       main login:
       ```
 
-   * enter your user name and password that was set during flashing the AosEdge install image to the SD card:
+   * enter your user name and password that was set during flashing the AosEdge image to the SD card:
 
       ```console
       main login: pi
@@ -208,24 +174,24 @@ If you do not have those please consider getting a [docking station](https://eu.
       main:~$
       ```
 
-   * Input `ip r` command to get your device IP address (see `default`):
+   * Input `ip r` command to get your device IP address. The address is the `src` field of the `default via` line,
+     `192.168.1.115` in the example below:
 
       ```console
-      main:~# ip r
-      default via 192.168.50.1 dev eth0  src 192.168.50.6  metric 1024
+      main:~$ ip r
+      default via 192.168.1.1 dev eth0  src 192.168.1.115  metric 1024
       10.0.0.0/24 dev eth0 scope link  src 10.0.0.100
-      172.17.0.0/16 dev br-sp9a53b711 scope link  src 172.17.0.2
-      192.168.50.0/24 dev eth0 scope link  src 192.168.50.6  metric 1024
-      192.168.50.1 dev eth0 scope link  src 192.168.50.6  metric 1024
+      192.168.1.0/24 dev eth0 scope link  src 192.168.1.115  metric 1024
+      192.168.1.1 dev eth0 scope link  src 192.168.1.115  metric 1024
       ```
 
-4. Execute provisioning script on your host PC and pass obtained IP address as parameter:
+3. Execute provisioning script on your host PC and pass obtained IP address as parameter:
 
    ```console
-   aos-prov provision -u 192.168.50.6
+   aos-prov provision -u 192.168.1.115
    ```
 
-5. Once provisioning is finished successfully, you should see your unit online on `AosCloud` following link provided by
+4. Once provisioning is finished successfully, you should see your unit online on `AosCloud` following link provided by
    the provisioning script as in example below:
 
    ```console
@@ -233,7 +199,7 @@ If you do not have those please consider getting a [docking station](https://eu.
    You may find your unit on the cloud here: https://aoscloud.io/oem/units/33520
    ```
 
-6. AosEdge image requires internet connection with the cloud for normal operation. To ensure that internet connection
+5. AosEdge image requires internet connection with the cloud for normal operation. To ensure that internet connection
    available on the device, login via the serial console as described in
    [previous chapter](#provision-device-with-aoscloud). Ping `google.com`:
 
