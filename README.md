@@ -188,7 +188,7 @@ If you do not have those please consider getting a [docking station](https://eu.
 3. Execute provisioning script on your host PC and pass obtained IP address as parameter:
 
    ```console
-   aos-prov provision -u 192.168.1.115
+   aos-prov provision -u 192.168.1.115 --nodes 1
    ```
 
 4. Once provisioning is finished successfully, you should see your unit online on `AosCloud` following link provided by
