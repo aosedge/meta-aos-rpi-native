@@ -84,10 +84,6 @@ options:
 
 * `SELINUX` - enables SELinux security in Linux. Currently, not fully implemented and disabled by default.
 
-* `WITH_DISK_INTEGRITY` - specifies to protect Aos disks with dm-integrity: `workdirs`, `storages` and `states` on the
-   main node, `workdirs` on the secondary node. Changing this option requires provisioning the device again: a rootfs
-   update doesn't change the format of the existing disks.
-
 * `WITH_BENCHMARK` - enables benchmark tools. By default, it is disabled.
 
 * `WITH_FASTDDS` - specifies to include Fast DDS and the discovery server into the build. They are added on the main
