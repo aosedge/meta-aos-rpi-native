@@ -15,6 +15,10 @@ unlike [meta-aos-rpi](https://github.com/aosedge/meta-aos-rpi), which uses a Xen
 **NOTE:** This requires user registration on [AosEdge](https://aosedge.tech/), if you are not registered, please
 [sign up](https://aosedge.tech/en/sign-up).
 
+**NOTE:** Rootfs and boot updates are not supported in this release. To update them,
+[flash a new image](#flash-aoscore-image-to-sd-card-using-raspberry-pi-imager) to the SD card. This erases all data on
+the card, so the device must be provisioned again.
+
 ## What is inside the image
 
 The image contains a reference system that allows implementation of services orchestration on on bare-metal Linux
