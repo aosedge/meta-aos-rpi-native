@@ -1,7 +1,5 @@
 FROM ubuntu:22.04
 
-ARG ZEPHYR_SDK_VERSION=0.17.0
-
 ENV LANG=en_US.UTF-8
 ENV LANGUAGE=en_US:en
 ENV LC_ALL=en_US.UTF-8
@@ -50,16 +48,6 @@ RUN rm -f protoc3 protoc-25.6-linux-x86_64.zip
 
 # Install python packages
 RUN pip3 install pydantic
-
-# Install Zephyr SDK
-
-RUN pip3 install west --no-cache-dir
-RUN wget https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${ZEPHYR_SDK_VERSION}/zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz -q
-RUN wget -O - https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${ZEPHYR_SDK_VERSION}/sha256.sum -q | shasum --check --ignore-missing
-RUN tar xvf zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz -C /opt
-RUN rm -f zephyr-sdk-${ZEPHYR_SDK_VERSION}_linux-x86_64_minimal.tar.xz
-WORKDIR /opt/zephyr-sdk-${ZEPHYR_SDK_VERSION}
-RUN ./setup.sh -t aarch64-zephyr-elf -h -c
 
 # Define name for user and uid/gid
 ENV USER_NAME=yocto

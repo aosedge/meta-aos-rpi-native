@@ -9,8 +9,15 @@ your Raspberry Pi 5 as described in the corresponding sections below.
 Some useful info such as remote access, retrieving logs etc. can be found in [troubleshooting](doc/troubleshooting.md)
 document.
 
+**NOTE:** Here, "native" means Linux runs directly on Raspberry Pi 5 hardware with no Xen hypervisor,
+unlike [meta-aos-rpi](https://github.com/aosedge/meta-aos-rpi), which uses a Xen-based virtualization setup.
+
 **NOTE:** This requires user registration on [AosEdge](https://aosedge.tech/), if you are not registered, please
 [sign up](https://aosedge.tech/en/sign-up).
+
+**NOTE:** Rootfs and boot updates are not supported in this release. To update them,
+[flash a new image](#flash-aoscore-image-to-sd-card-using-raspberry-pi-imager) to the SD card. This erases all data on
+the card, so the device must be provisioned again.
 
 ## What is inside the image
 

@@ -311,7 +311,7 @@ components:
             build_dir: "%{BUILD_DIR}"
             type: "full"
             title: "Aos RPI %{AOS_NODE_TYPE} rootfs full image"
-            description: "Aos RPI %{AOS_NODE_TYPE} rootfs full image for ${MACHINE}"
+            description: "Aos RPI %{AOS_NODE_TYPE} rootfs full image for %{MACHINE}"
             version: "%{RELEASE_VERSION}"
             fileName: "%{AOS_NODE_TYPE}-rootfs-full-%{RELEASE_VERSION}.squashfs"
             exclude:
@@ -328,7 +328,7 @@ components:
             build_dir: "%{BUILD_DIR}"
             type: "incremental"
             title: "Aos RPI %{AOS_NODE_TYPE} rootfs incremental image"
-            description: "Aos RPI %{AOS_NODE_TYPE} rootfs incremental image for ${MACHINE}"
+            description: "Aos RPI %{AOS_NODE_TYPE} rootfs incremental image for %{MACHINE}"
             version: "%{RELEASE_VERSION}"
             requiredVersion: "%{ROOTFS_REF_VERSION}"
             fileName: "%{AOS_NODE_TYPE}-rootfs-incremental-%{RELEASE_VERSION}.squashfs"
@@ -481,7 +481,7 @@ parameters:
           SELINUX_BOOT_ARGS: "security=selinux"
 
         common_data:
-          common_os_conf:
+          common_conf:
             - [DISTRO_FEATURES:append, " acl xattr pam selinux"]
             - [FIRST_BOOT_RELABEL, "1"]
             - [PREFERRED_PROVIDER_virtual/refpolicy, "refpolicy-aos"]
@@ -496,7 +496,7 @@ parameters:
           SELINUX_BOOT_ARGS: "security=selinux enforcing=0"
 
         common_data:
-          common_os_conf:
+          common_conf:
             - [DISTRO_FEATURES:append, " acl xattr pam selinux"]
             - [FIRST_BOOT_RELABEL, "1"]
             - [PREFERRED_PROVIDER_virtual/refpolicy, "refpolicy-aos"]

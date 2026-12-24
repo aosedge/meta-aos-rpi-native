@@ -81,6 +81,3 @@ The resulting unit is expected to contain 2 nodes:
  because our `main` node is configured with static ip.
 
 ## Known issues
-
-* `Zephyr RTOS` Dom0 freezes in rare cases after provisioning.
-  Node works fine after rebooting Raspberry Pi 5 board with the frozen Dom0 node.
